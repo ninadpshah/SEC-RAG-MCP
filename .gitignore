@@ -1,0 +1,52 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+*.egg
+.venv/
+venv/
+env/
+.env
+
+# Downloaded SEC filings (can be re-fetched from EDGAR)
+data/filings/
+!data/filings/.gitkeep
+
+# ChromaDB persistent storage (can be re-built)
+chroma_db/
+!chroma_db/.gitkeep
+
+# Experiment and evaluation results (generated artifacts)
+eval/results/*.csv
+eval/results/*.json
+!eval/results/.gitkeep
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log
+
+# Model cache (can be re-downloaded)
+.cache/
+huggingface/
+
+# Personal planning notes, not part of the published project
+sec-edgar-rag-mcp-plan.md
