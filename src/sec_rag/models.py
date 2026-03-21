@@ -105,3 +105,86 @@ class SearchFilingsInput(BaseModel):
             "risk_factors, mda, business, legal, financials"
         ),
     )
+
+
+class SearchBySectionInput(BaseModel):
+    query: str
+    section: str = Field(
+        ...,
+        description=(
+            "Section to search in: risk_factors, mda, business, legal, financials "
+            "(or item_1a, item_7, item_8, etc.)"
+        ),
+    )
+    ticker: Optional[str] = None
+    n_results: int = Field(10, ge=1, le=50)
+
+
+class IngestFilingInput(BaseModel):
+    ticker: str = Field(..., description="Stock ticker symbol, e.g. AAPL")
+    year: Optional[int] = Field(None, description="Fiscal year. If None, ingest most recent.")
+    filing_type: str = Field("10-K", description="Filing type, currently only 10-K supported")
+
+
+class CompareFilingsInput(BaseModel):
+    ticker: str
+    section: str = Field(
+        ...,
+        description="Section to compare: risk_factors, mda, business, legal",
+    )
+    year1: int
+    year2: int
+
+
+class RiskSentimentInput(BaseModel):
+    ticker: str
+    fiscal_year: Optional[int] = Field(None, description="Year to analyze. Defaults to most recent.")
+    return_breakdown: bool = Field(False, description="Return per-chunk sentiment breakdown")
+
+
+# ---------------------------------------------------------------------------
+# Analytics output models
+# ---------------------------------------------------------------------------
+
+class SentimentScores(BaseModel):
+    """Loughran-McDonald sentiment scores for a document section."""
+
+    ticker: str
+    fiscal_year: int
+    section: str
+    lm_scores: dict[str, float]
+    net_sentiment: float
+    total_words: int
+    finbert_label: Optional[str] = None
+    finbert_confidence: Optional[float] = None
+
+
+class FilingComparison(BaseModel):
+    """Year-over-year comparison result."""
+
+    ticker: str
+    section: str
+    year1: int
+    year2: int
+    cosine_similarity: float
+    change_magnitude: str   # low | moderate | high | very_high
+    sentiment_delta: dict[str, float]
+    chunks_added: int
+    chunks_removed: int
+    new_risk_topics: list[str]
+    removed_risk_topics: list[str]
+
+
+class XBRLMetrics(BaseModel):
+    """Structured financial metrics from XBRL data."""
+
+    ticker: str
+    fiscal_year: int
+    revenue: Optional[float] = None
+    net_income: Optional[float] = None
+    eps_basic: Optional[float] = None
+    eps_diluted: Optional[float] = None
+    total_assets: Optional[float] = None
+    total_liabilities: Optional[float] = None
+    operating_cash_flow: Optional[float] = None
+    raw: dict[str, Any] = Field(default_factory=dict)
