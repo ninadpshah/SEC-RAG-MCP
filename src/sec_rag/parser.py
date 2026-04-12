@@ -1,0 +1,222 @@
+"""10-K filing HTML parser.
+
+Extraction strategy (in order of preference):
+  1. sec-parser library (preferred — handles modern SEC HTML)
+  2. Regex-based heading detection (fallback for older filings)
+  3. BeautifulSoup heading detection (last resort)
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+import warnings
+from typing import Optional
+
+from bs4 import BeautifulSoup, Tag
+
+from .models import ParsedSection
+
+logger = logging.getLogger(__name__)
+
+# A slice shorter than this is a table-of-contents entry, not the real section.
+MIN_SECTION_CHARS = 200
+
+# ---------------------------------------------------------------------------
+# Section target configuration
+# ---------------------------------------------------------------------------
+
+# Element types carrying no section content. The TOC types matter most: their
+# text ("Item 1A. Risk Factors 5 Item 1B. ...") matches every heading pattern.
+_SKIP_ELEMENT_TYPES: frozenset[str] = frozenset({
+    "TableOfContentsElement",
+    "IntroductorySectionElement",
+    "PageHeaderElement",
+    "PageNumberElement",
+    "IrrelevantElement",
+    "EmptyElement",
+    "ImageElement",
+})
+
+def _item_heading(*items: str) -> str:
+    r"""Anchored regex for a 10-K item heading, e.g. 'PART II \u2014 ITEM 7.'.
+
+    Matched against individual heading elements only, so it can key off the item
+    number alone. That matters: issuers style headings inconsistently and the
+    parser sees them pre-split (MSFT's Item 1A arrives as 'ITEM 1A. RIS'), which
+    no title-based pattern can match. The trailing \b keeps 'item 1' from
+    swallowing 'item 1a'.
+    """
+    return r"^\s*(?:part\s+[ivx]+\s*[.\-\u2013\u2014]?\s*)?item\s*(?:" + "|".join(items) + r")\b"
+
+
+TARGET_SECTIONS: dict[str, dict] = {
+    "item_1": {
+        "display": "Item 1 - Business",
+        "patterns": [
+            r"item\s*1[.\s]*(?:business|description of business)",
+        ],
+        "stop_patterns": [r"item\s*1a", r"item\s*2"],
+        "heading": _item_heading("1"),
+        "heading_stop": _item_heading("1a", "2"),
+    },
+    "item_1a": {
+        "display": "Item 1A - Risk Factors",
+        "patterns": [r"item\s*1a[.\s]*risk factors"],
+        "stop_patterns": [r"item\s*1b", r"item\s*2"],
+        "heading": _item_heading("1a"),
+        "heading_stop": _item_heading("1b", "2"),
+    },
+    "item_3": {
+        "display": "Item 3 - Legal Proceedings",
+        "patterns": [r"item\s*3[.\s]*legal proceedings"],
+        "stop_patterns": [r"item\s*4"],
+        "heading": _item_heading("3"),
+        "heading_stop": _item_heading("4"),
+    },
+    "item_7": {
+        "display": "Item 7 - Management's Discussion and Analysis",
+        "patterns": [
+            r"item\s*7[.\s]*management['\u2019]?s discussion",
+            r"item\s*7[.\s]*management discussion",
+        ],
+        "stop_patterns": [r"item\s*7a", r"item\s*8"],
+        "heading": _item_heading("7"),
+        "heading_stop": _item_heading("7a", "8"),
+    },
+    "item_8": {
+        "display": "Item 8 - Financial Statements",
+        "patterns": [r"item\s*8[.\s]*financial statements"],
+        "stop_patterns": [r"item\s*9"],
+        "heading": _item_heading("8"),
+        "heading_stop": _item_heading("9"),
+    },
+}
+
+
+# ---------------------------------------------------------------------------
+# Main entry point
+# ---------------------------------------------------------------------------
+
+def parse_filing_sections(html: str) -> list[ParsedSection]:
+    """Parse an SEC 10-K HTML filing and extract key sections.
+
+    Tries sec-parser first, falls back to regex/BS4 if needed.
+    """
+    sections: list[ParsedSection] = []
+
+    # Try sec-parser (best quality)
+    try:
+        sections = _parse_with_sec_parser(html)
+        if sections:
+            logger.debug("Parsed %d sections with sec-parser", len(sections))
+            return sections
+    except Exception as exc:
+        logger.debug("sec-parser failed, falling back: %s", exc)
+
+    # Fall back to regex + BS4 extraction
+    sections = _parse_with_regex(html)
+    if sections:
+        logger.debug("Parsed %d sections with regex/BS4 fallback", len(sections))
+        return sections
+
+    logger.warning("All parsing strategies failed; returning empty section list")
+    return []
+
+
+# ---------------------------------------------------------------------------
+# Strategy 1: sec-parser
+# ---------------------------------------------------------------------------
+
+def _parse_with_sec_parser(html: str) -> list[ParsedSection]:
+    """Use the sec-parser library to extract structured sections.
+
+    sec-parser only ships a 10-Q parser, whose top-section classifier rejects
+    10-K-only items (1A, 7, 8) with a UserWarning and demotes them to plain
+    TitleElements. We therefore use it purely as an HTML→semantic-element
+    segmenter and do the 10-K section slicing ourselves — which is still far
+    more reliable than raw text regex, because element boundaries are clean and
+    the table of contents is a distinctly typed element we can drop outright.
+    """
+    import sec_parser as sp
+
+    with warnings.catch_warnings():
+        # "Invalid section type for part1item1a. Defaulting to InvalidTopSectionIn10Q."
+        warnings.simplefilter("ignore", UserWarning)
+        elements = sp.Edgar10QParser().parse(html)
+
+    body = [e for e in elements if type(e).__name__ not in _SKIP_ELEMENT_TYPES]
+    if not body:
+        return []
+
+    sections: list[ParsedSection] = []
+    for section_key, meta in TARGET_SECTIONS.items():
+        start, stop = _find_element_span(body, meta["heading"], meta["heading_stop"])
+        if start is None:
+            continue
+
+        span = body[start + 1:stop]
+        narrative = "\n\n".join(
+            _clean_text(e.text) for e in span
+            if not isinstance(e, sp.TableElement) and e.text.strip()
+        )
+        if len(narrative.strip()) <= MIN_SECTION_CHARS:
+            continue
+
+        sections.append(
+            ParsedSection(
+                section_key=section_key,
+                section_display=meta["display"],
+                raw_text=narrative,
+                element_type="narrative",
+            )
+        )
+
+        # Tables belong to the section they appear in — unlike the regex
+        # fallback, which can only grab every table in the document.
+        if section_key in ("item_7", "item_8"):
+            tables = [
+                md for md in (
+                    _table_to_markdown(e) for e in span if isinstance(e, sp.TableElement)
+                ) if md and len(md) > 50
+            ][:20]
+            if tables:
+                sections.append(
+                    ParsedSection(
+                        section_key=section_key + "_tables",
+                        section_display=meta["display"] + " (Tables)",
+                        raw_text="\n\n".join(tables),
+                        element_type="table",
+                    )
+                )
+
+    return sections
+
+
+def _find_element_span(
+    elements: list,
+    start_pattern: str,
+    stop_pattern: str,
+) -> tuple[Optional[int], Optional[int]]:
+    """Locate the [heading, next-section-heading) index range for a section.
+
+    Prefers heading-like elements so that a passing cross-reference in prose
+    ("see Item 1A of this Form 10-K") is not mistaken for the section itself.
+    """
+    start_re = re.compile(start_pattern, re.IGNORECASE)
+    stop_re = re.compile(stop_pattern, re.IGNORECASE)
+
+    candidates = [i for i, e in enumerate(elements) if start_re.search(e.text)]
+    headings = [i for i in candidates if _is_heading(elements[i])]
+    for start in headings or candidates:
+        for j in range(start + 1, len(elements)):
+            if stop_re.search(elements[j].text) and _is_heading(elements[j]):
+                return start, j
+        return start, len(elements)
+
+    return None, None
+
+
+def _is_heading(element) -> bool:
+    """A short, title-typed element — i.e. a section heading rather than prose."""
+    return "Title" in type(element).__name__ and len(element.text) <= 200
