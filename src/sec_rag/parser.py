@@ -220,3 +220,94 @@ def _find_element_span(
 def _is_heading(element) -> bool:
     """A short, title-typed element — i.e. a section heading rather than prose."""
     return "Title" in type(element).__name__ and len(element.text) <= 200
+
+
+def _table_to_markdown(element) -> str:
+    """Markdown for a sec-parser TableElement, falling back to BS4 conversion."""
+    try:
+        return element.table_to_markdown()
+    except Exception as exc:  # malformed/nested tables — not worth failing over
+        logger.debug("table_to_markdown failed, using BS4 fallback: %s", exc)
+
+    try:
+        soup = BeautifulSoup(element.html_tag.get_source_code(), "lxml")
+        table = soup.find("table")
+        return _html_table_to_markdown(table) if table else ""
+    except Exception as exc:
+        logger.debug("BS4 table fallback failed: %s", exc)
+        return ""
+
+
+# ---------------------------------------------------------------------------
+# Strategy 2: Regex + BeautifulSoup fallback
+# ---------------------------------------------------------------------------
+
+def _parse_with_regex(html: str) -> list[ParsedSection]:
+    """Extract sections using regex heading detection on raw HTML."""
+    soup = BeautifulSoup(html, "lxml")
+    full_text = soup.get_text(separator="\n")
+
+    sections: list[ParsedSection] = []
+    for section_key, meta in TARGET_SECTIONS.items():
+        text = _extract_section_regex(full_text, meta["patterns"], meta["stop_patterns"])
+        if text and len(text.strip()) > MIN_SECTION_CHARS:
+            sections.append(
+                ParsedSection(
+                    section_key=section_key,
+                    section_display=meta["display"],
+                    raw_text=text,
+                    element_type="narrative",
+                )
+            )
+
+    # Also extract tables
+    for section in sections:
+        if section.section_key in ("item_7", "item_8"):
+            tables = _extract_tables_as_markdown(soup)
+            if tables:
+                sections.append(
+                    ParsedSection(
+                        section_key=section.section_key + "_tables",
+                        section_display=section.section_display + " (Tables)",
+                        raw_text="\n\n".join(tables),
+                        element_type="table",
+                    )
+                )
+            break
+
+    return sections
+
+
+def _extract_section_regex(text: str, start_patterns: list[str], stop_patterns: list[str]) -> Optional[str]:
+    """Extract text between start and stop heading patterns.
+
+    Every heading pattern also matches its table-of-contents entry, where the
+    stop pattern follows one line later. Rather than trusting the first hit, try
+    each candidate in document order and take the first that yields a section of
+    plausible length, falling back to the longest candidate.
+    """
+    start_re = re.compile(
+        "|".join(start_patterns),
+        re.IGNORECASE | re.MULTILINE,
+    )
+    stop_re = re.compile(
+        "|".join(stop_patterns),
+        re.IGNORECASE | re.MULTILINE,
+    )
+
+    best = ""
+    for start_match in start_re.finditer(text):
+        remaining = text[start_match.start():]
+        stop_match = stop_re.search(remaining[len(start_match.group()):])
+        if stop_match:
+            end = len(start_match.group()) + stop_match.start()
+            candidate = remaining[:end]
+        else:
+            candidate = remaining[:50000]  # cap section at 50k chars
+
+        if len(candidate.strip()) > MIN_SECTION_CHARS:
+            return candidate
+        if len(candidate) > len(best):
+            best = candidate
+
+    return best or None
