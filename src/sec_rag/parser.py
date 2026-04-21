@@ -311,3 +311,47 @@ def _extract_section_regex(text: str, start_patterns: list[str], stop_patterns: 
             best = candidate
 
     return best or None
+
+
+def _extract_tables_as_markdown(soup: BeautifulSoup) -> list[str]:
+    """Convert HTML tables to Markdown format."""
+    tables: list[str] = []
+    for table in soup.find_all("table"):
+        md = _html_table_to_markdown(table)
+        if md and len(md) > 50:
+            tables.append(md)
+    return tables[:20]  # cap number of tables
+
+
+def _html_table_to_markdown(table: Tag) -> str:
+    """Convert a single HTML table element to Markdown."""
+    rows: list[list[str]] = []
+    for tr in table.find_all("tr"):
+        cells = [_clean_text(td.get_text()) for td in tr.find_all(["td", "th"])]
+        if any(c.strip() for c in cells):
+            rows.append(cells)
+
+    if not rows:
+        return ""
+
+    # Normalize column count
+    max_cols = max(len(r) for r in rows)
+    for row in rows:
+        while len(row) < max_cols:
+            row.append("")
+
+    lines: list[str] = []
+    header = rows[0]
+    lines.append("| " + " | ".join(header) + " |")
+    lines.append("|" + "|".join(["---"] * max_cols) + "|")
+    for row in rows[1:]:
+        lines.append("| " + " | ".join(row) + " |")
+
+    return "\n".join(lines)
+
+
+def _clean_text(text: str) -> str:
+    """Normalize whitespace and remove control characters."""
+    text = re.sub(r"[\r\n\t]+", " ", text)
+    text = re.sub(r" {2,}", " ", text)
+    return text.strip()
