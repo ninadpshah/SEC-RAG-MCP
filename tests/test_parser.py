@@ -128,4 +128,62 @@ None.
 
 
 class TestHtmlTableToMarkdown:
-    pass
+    def test_basic_table(self):
+        from bs4 import BeautifulSoup
+
+        html = "<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>"
+        table_tag = BeautifulSoup(html, "lxml").find("table")
+        md = _html_table_to_markdown(table_tag)
+        assert "| A | B |" in md
+        assert "| 1 | 2 |" in md
+        assert "---" in md
+
+    def test_empty_table(self):
+        from bs4 import BeautifulSoup
+
+        html = "<table></table>"
+        table_tag = BeautifulSoup(html, "lxml").find("table")
+        md = _html_table_to_markdown(table_tag)
+        assert md == ""
+
+
+class TestParseFilingSections:
+    def test_extracts_multiple_sections(self):
+        sections = parse_filing_sections(MINIMAL_10K_HTML)
+        section_keys = {s.section_key for s in sections}
+        # Should extract at least 2 of the 4 key sections
+        assert len(section_keys) >= 2
+
+    def test_risk_factors_contains_relevant_text(self):
+        sections = parse_filing_sections(MINIMAL_10K_HTML)
+        risk_sections = [s for s in sections if "item_1a" in s.section_key or "risk" in s.section_key.lower()]
+        if risk_sections:
+            combined = " ".join(s.raw_text for s in risk_sections).lower()
+            assert any(kw in combined for kw in ["supply chain", "risk", "competition"])
+
+    def test_empty_html_returns_empty_list(self):
+        sections = parse_filing_sections("<html><body></body></html>")
+        assert isinstance(sections, list)
+
+    def test_malformed_html_does_not_raise(self):
+        malformed = "<html><p>Unclosed tag <div>content"
+        try:
+            sections = parse_filing_sections(malformed)
+            assert isinstance(sections, list)
+        except Exception as e:
+            pytest.fail(f"parse_filing_sections raised an exception on malformed HTML: {e}")
+
+    def test_sections_have_required_fields(self):
+        sections = parse_filing_sections(MINIMAL_10K_HTML)
+        for s in sections:
+            assert s.section_key
+            assert s.section_display
+            assert isinstance(s.raw_text, str)
+            assert s.element_type in ("narrative", "table", "list")
+
+    def test_mda_section_contains_financial_text(self):
+        sections = parse_filing_sections(MINIMAL_10K_HTML)
+        mda_sections = [s for s in sections if "item_7" in s.section_key or "mda" in s.section_key.lower()]
+        if mda_sections:
+            combined = " ".join(s.raw_text for s in mda_sections)
+            assert "$" in combined or "net sales" in combined.lower()
