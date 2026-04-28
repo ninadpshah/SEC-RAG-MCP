@@ -198,3 +198,38 @@ def _chunk_tables(text: str) -> list[str]:
 # ---------------------------------------------------------------------------
 # Metadata helpers
 # ---------------------------------------------------------------------------
+
+def _build_metadata_prefix(meta: ChunkMetadata) -> str:
+    """Build the metadata prefix prepended before embedding."""
+    return (
+        f"[Ticker: {meta.ticker}] "
+        f"[Year: {meta.fiscal_year}] "
+        f"[Section: {meta.section_display}] "
+        f"[Filing: {meta.filing_type}]"
+    )
+
+
+def _has_financial_figures(text: str) -> bool:
+    return bool(re.search(r"[\$\£\€]\s*\d|[\d,]+\s*(?:million|billion|thousand|%)", text, re.IGNORECASE))
+
+
+def _mentions_keyword(text: str, keywords: list[str]) -> bool:
+    lower = text.lower()
+    return any(kw in lower for kw in keywords)
+
+
+def _extract_key_topics(text: str) -> str:
+    """Simple heuristic: extract 5 most repeated noun-ish words."""
+    words = re.findall(r"\b[A-Z][a-zA-Z]{3,}\b", text)
+    freq: dict[str, int] = {}
+    stopwords = {"The", "This", "These", "That", "Such", "With", "From", "When", "Which", "Their"}
+    for w in words:
+        if w not in stopwords:
+            freq[w] = freq.get(w, 0) + 1
+    top = sorted(freq, key=lambda k: freq[k], reverse=True)[:5]
+    return ", ".join(top)
+
+
+def _make_chunk_id(ticker: str, fiscal_year: int, section: str, idx: int) -> str:
+    raw = f"{ticker}-{fiscal_year}-{section}-{idx}"
+    return hashlib.md5(raw.encode()).hexdigest()[:16]
