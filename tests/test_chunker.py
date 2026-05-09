@@ -120,3 +120,67 @@ def test_has_financial_figures_dollar():
 
 def test_has_financial_figures_percentage():
     assert _has_financial_figures("Gross margin improved to 42%")
+
+
+def test_has_financial_figures_negative():
+    assert not _has_financial_figures("The company operates globally")
+
+
+def test_mentions_keyword_positive():
+    assert _mentions_keyword("A lawsuit was filed against the company", ["lawsuit", "litigation"])
+
+
+def test_mentions_keyword_negative():
+    assert not _mentions_keyword("Revenue grew by 15% year over year", ["lawsuit", "litigation"])
+
+
+# ---------------------------------------------------------------------------
+# Full chunk_section integration
+# ---------------------------------------------------------------------------
+
+def test_chunk_section_returns_chunks():
+    text = "\n\n".join([
+        "The company faces supply chain risks in its primary manufacturing locations. " * 5,
+        "Regulatory changes in key markets could affect operations significantly. " * 5,
+        "Competition from large technology firms presents ongoing challenges. " * 5,
+    ])
+    section = _make_section(text)
+    chunks = chunk_section(section, **_make_kwargs())
+    assert len(chunks) >= 1
+    for chunk in chunks:
+        assert chunk.metadata.ticker == "AAPL"
+        assert chunk.metadata.fiscal_year == 2024
+        assert chunk.metadata.section == "item_1a"
+        assert len(chunk.embed_text) > len(chunk.text)  # prefix was added
+
+
+def test_chunk_section_metadata_prefix():
+    text = "The company faces significant regulatory risks. " * 30
+    section = _make_section(text)
+    chunks = chunk_section(section, **_make_kwargs())
+    assert chunks
+    # Prefix should contain ticker and year
+    assert "[Ticker: AAPL]" in chunks[0].embed_text
+    assert "[Year: 2024]" in chunks[0].embed_text
+
+
+def test_chunk_section_empty_returns_empty():
+    section = _make_section("")
+    chunks = chunk_section(section, **_make_kwargs())
+    assert chunks == []
+
+
+def test_chunk_section_table_element_type():
+    table_text = "| Revenue | $100B |\n|---------|-------|\n| Costs | $60B |"
+    section = _make_section(table_text, element_type="table")
+    chunks = chunk_section(section, **_make_kwargs())
+    if chunks:
+        assert all(c.metadata.element_type == "table" for c in chunks)
+
+
+def test_chunk_section_unique_ids():
+    text = "\n\n".join(["Risk text sentence. " * 20] * 10)
+    section = _make_section(text)
+    chunks = chunk_section(section, **_make_kwargs())
+    ids = [c.chunk_id for c in chunks]
+    assert len(ids) == len(set(ids)), "Chunk IDs must be unique"
