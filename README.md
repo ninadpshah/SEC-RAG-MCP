@@ -2,5 +2,50 @@
 
 An MCP server with a RAG pipeline over SEC EDGAR 10-K filings.
 
-Download, parse, chunk, embed and query any 10-K through a standard MCP
-interface. Work in progress.
+[![Python](https://img.shields.io/badge/python-3.11+-blue)](https://python.org)
+[![FastMCP](https://img.shields.io/badge/FastMCP-0.9%2B-green)](https://github.com/jlowin/fastmcp)
+[![ChromaDB](https://img.shields.io/badge/ChromaDB-0.6%2B-purple)](https://trychroma.com)
+[![License](https://img.shields.io/badge/license-MIT-lightgrey)](#license)
+
+> Financial analysts spend 40+ hours per quarter manually reading SEC 10-K filings to track risk
+> language changes and compare disclosures. This system automates that — download, parse, embed,
+> and query any 10-K from SEC EDGAR through a standard MCP interface usable from Claude Code,
+> Claude Desktop, Cursor, or any MCP-compatible client.
+
+**[→ Step-by-step run instructions: QUICKSTART.md](QUICKSTART.md)**
+
+---
+
+## Architecture
+
+```
+┌────────────────────────────────────────────────────────────┐
+│                      MCP Client                             │
+│        (Claude Code / Claude Desktop / Cursor / Custom)      │
+└───────────────────────┬────────────────────────────────────┘
+                        │  MCP Protocol (stdio)
+┌───────────────────────▼────────────────────────────────────┐
+│                FastMCP Server  (server.py)                   │
+│                                                              │
+│  Tools                          Resources                    │
+│  ├─ search_filings              ├─ sec://status              │
+│  ├─ search_by_section           ├─ sec://companies           │
+│  ├─ compare_filings_yoy         └─ sec://filings/{ticker}   │
+│  ├─ get_risk_sentiment                                       │
+│  ├─ extract_financial_metrics   Prompts                      │
+│  ├─ ingest_filing               ├─ filing_analysis           │
+│  └─ list_filings                ├─ risk_comparison           │
+│                                 └─ earnings_deep_dive        │
+└──────────┬───────────────┬──────────────────┬───────────────┘
+           │               │                  │
+┌──────────▼──────────┐ ┌──▼─────────────┐ ┌─▼──────────────────┐
+│   RAG Pipeline       │ │  EDGAR Client  │ │  Analytics Engine   │
+│                      │ │                │ │                     │
+│  ChromaDB            │ │  edgartools    │ │  Loughran-McDonald  │
+│  BGE-base-en-v1.5    │ │  sec-parser    │ │  YoY Comparison     │
+│  Metadata filtering  │ │  XBRL extract  │ │  Cosine similarity  │
+│  512-token chunks    │ │  Rate limiter  │ │  Topic detection    │
+└──────────────────────┘ └────────────────┘ └─────────────────────┘
+```
+
+---
