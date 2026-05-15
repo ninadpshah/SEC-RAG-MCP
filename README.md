@@ -49,3 +49,16 @@ An MCP server with a RAG pipeline over SEC EDGAR 10-K filings.
 ```
 
 ---
+
+## What It Does
+
+| Capability | Description |
+|-----------|-------------|
+| **Ingest** | Download any 10-K from SEC EDGAR, extract Items 1/1A/3/7/8 plus their tables, chunk with structure awareness, embed and store |
+| **Search** | Semantic search with metadata filtering by ticker, year, and section |
+| **Sentiment** | Loughran-McDonald scoring across 5 financial categories (negative, positive, litigious, uncertainty, constraining) |
+| **Compare** | Year-over-year cosine similarity + sentiment delta + new/removed topic detection (based on the "Lazy Prices" paper) |
+| **Metrics** | XBRL-extracted financials: revenue, net income, EPS, total assets, operating cash flow |
+| **Evaluate** | Recall@K, MRR, Precision@K against 35 golden queries; parameter sweep experiments |
+
+---
