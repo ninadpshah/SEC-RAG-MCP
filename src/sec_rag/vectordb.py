@@ -163,3 +163,100 @@ class VectorDB:
             }
 
         return self.query(query_text, n_results=n_results, where=where_clause)
+
+    def get_chunks_for_section(self, ticker: str, fiscal_year: int, section: str) -> list[dict]:
+        """Return all chunks for a specific filing section (for YoY comparison)."""
+        from .config import SECTION_ALIASES
+
+        resolved = SECTION_ALIASES.get(section.lower(), section.lower())
+        results = self._collection.get(
+            where={
+                "$and": [
+                    {"ticker": ticker.upper()},
+                    {"fiscal_year": fiscal_year},
+                    {"section": resolved},
+                ]
+            },
+            include=["documents", "metadatas", "embeddings"],
+        )
+        chunks = []
+        ids = results.get("ids", [])
+        docs = results.get("documents") or []
+        metas = results.get("metadatas") or []
+        # NOTE: newer chromadb returns numpy arrays here — `or []` raises
+        # "truth value of an array is ambiguous", so check for None explicitly.
+        embeddings = results.get("embeddings")
+        if embeddings is None:
+            embeddings = []
+
+        for i, chunk_id in enumerate(ids):
+            chunks.append({
+                "id": chunk_id,
+                "text": docs[i] if i < len(docs) else "",
+                "metadata": metas[i] if i < len(metas) else {},
+                "embedding": embeddings[i] if i < len(embeddings) else None,
+            })
+
+        return sorted(chunks, key=lambda c: c["metadata"].get("chunk_index", 0))
+
+    # ------------------------------------------------------------------
+    # Stats / Metadata
+    # ------------------------------------------------------------------
+
+    def count(self) -> int:
+        return self._collection.count()
+
+    def list_tickers(self) -> list[str]:
+        """Return unique tickers in the collection."""
+        if self._collection.count() == 0:
+            return []
+        results = self._collection.get(include=["metadatas"])
+        metas = results.get("metadatas") or []
+        return sorted({m.get("ticker", "") for m in metas if m.get("ticker")})
+
+    def list_filings(self, ticker: Optional[str] = None) -> list[dict]:
+        """Return summary of all indexed filings."""
+        if self._collection.count() == 0:
+            return []
+
+        where = {"ticker": ticker.upper()} if ticker else None
+        kwargs: dict[str, Any] = {"include": ["metadatas"]}
+        if where:
+            kwargs["where"] = where
+        results = self._collection.get(**kwargs)
+        metas = results.get("metadatas") or []
+
+        seen: dict[str, dict] = {}
+        for m in metas:
+            key = f"{m.get('ticker')}-{m.get('fiscal_year')}"
+            if key not in seen:
+                seen[key] = {
+                    "ticker": m.get("ticker", ""),
+                    "company_name": m.get("company_name", ""),
+                    "fiscal_year": m.get("fiscal_year", 0),
+                    "filing_date": m.get("filing_date", ""),
+                    "filing_type": m.get("filing_type", "10-K"),
+                    "sections": set(),
+                    "chunk_count": 0,
+                }
+            seen[key]["sections"].add(m.get("section", ""))
+            seen[key]["chunk_count"] += 1
+
+        for v in seen.values():
+            v["sections"] = sorted(v["sections"])
+
+        return sorted(seen.values(), key=lambda x: (x["ticker"], x["fiscal_year"]))
+
+
+# ---------------------------------------------------------------------------
+# Helper
+# ---------------------------------------------------------------------------
+
+def _serialize_metadata(meta: ChunkMetadata) -> dict:
+    """Convert Pydantic ChunkMetadata to a flat dict compatible with ChromaDB."""
+    d = meta.model_dump()
+    # ChromaDB requires all values to be str, int, float, or bool
+    for k, v in d.items():
+        if isinstance(v, list):
+            d[k] = ", ".join(str(i) for i in v)
+    return d
