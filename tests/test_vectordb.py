@@ -119,3 +119,72 @@ class TestVectorDBQuery:
     def test_query_returns_results(self):
         results = self.db.query("supply chain manufacturing risks")
         assert len(results) >= 1
+
+    def test_query_respects_n_results(self):
+        results = self.db.query("technology company", n_results=2)
+        assert len(results) <= 2
+
+    def test_query_with_ticker_filter(self):
+        results = self.db.query("regulatory risk", n_results=10, where={"ticker": "TSLA"})
+        for r in results:
+            assert r.ticker == "TSLA"
+
+    def test_query_with_section_filter(self):
+        results = self.db.query("growth revenue", n_results=10, where={"section": "item_7"})
+        for r in results:
+            assert r.section == "item_7"
+
+    def test_query_scores_between_0_and_1(self):
+        results = self.db.query("company risk factors")
+        for r in results:
+            assert -0.1 <= r.score <= 1.1  # allow small floating point variance
+
+    def test_query_section_helper(self):
+        results = self.db.query_section("regulatory approval", section="risk_factors", ticker="TSLA")
+        # Should return results from item_1a section for TSLA
+        assert isinstance(results, list)
+
+    def test_query_empty_db_returns_empty(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmpdir:
+            empty_db = VectorDB(
+                db_dir=tmpdir,
+                collection_name="empty",
+                embedding_model="all-MiniLM-L6-v2",
+            )
+            results = empty_db.query("anything")
+            assert results == []
+
+
+# ---------------------------------------------------------------------------
+# Metadata queries
+# ---------------------------------------------------------------------------
+
+class TestVectorDBMetadata:
+    @pytest.fixture(autouse=True)
+    def setup_data(self, tmp_db):
+        self.db = tmp_db
+        chunks = [
+            _make_chunk("m001", "AAPL risk chunk A", ticker="AAPL", fiscal_year=2022),
+            _make_chunk("m002", "AAPL risk chunk B", ticker="AAPL", fiscal_year=2023),
+            _make_chunk("m003", "AAPL risk chunk C", ticker="AAPL", fiscal_year=2024),
+            _make_chunk("m004", "MSFT risk chunk A", ticker="MSFT", fiscal_year=2024),
+        ]
+        tmp_db.upsert_chunks(chunks)
+
+    def test_list_tickers(self):
+        tickers = self.db.list_tickers()
+        assert "AAPL" in tickers
+        assert "MSFT" in tickers
+
+    def test_list_filings_all(self):
+        filings = self.db.list_filings()
+        assert len(filings) >= 3  # at minimum AAPL 2022, 2023, 2024
+
+    def test_list_filings_by_ticker(self):
+        filings = self.db.list_filings(ticker="AAPL")
+        assert all(f["ticker"] == "AAPL" for f in filings)
+
+    def test_get_chunks_for_section(self):
+        chunks = self.db.get_chunks_for_section("AAPL", 2024, "risk_factors")
+        assert isinstance(chunks, list)
