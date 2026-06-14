@@ -177,3 +177,51 @@ class SentimentAnalyzer:
             finbert_label=finbert_label,
             finbert_confidence=finbert_conf,
         )
+
+    def score_chunks(
+        self,
+        chunks: list[dict],
+        ticker: str,
+        fiscal_year: int,
+        section: str,
+    ) -> list[SentimentScores]:
+        """Score a list of text chunks individually."""
+        return [
+            self.score_section(c.get("text", ""), ticker, fiscal_year, section)
+            for c in chunks
+        ]
+
+    def aggregate_scores(self, scores: list[SentimentScores]) -> SentimentScores:
+        """Average sentiment scores across multiple chunks."""
+        if not scores:
+            raise ValueError("No scores to aggregate")
+
+        total_words = sum(s.total_words for s in scores)
+        cats = list(_CATEGORIES.keys())
+        agg_lm: dict[str, float] = {}
+        for cat in cats:
+            if total_words > 0:
+                weighted = sum(s.lm_scores[cat] * s.total_words for s in scores)
+                agg_lm[cat] = round(weighted / total_words, 6)
+            else:
+                agg_lm[cat] = 0.0
+
+        net = round(agg_lm.get("positive", 0.0) - agg_lm.get("negative", 0.0), 6)
+
+        return SentimentScores(
+            ticker=scores[0].ticker,
+            fiscal_year=scores[0].fiscal_year,
+            section=scores[0].section,
+            lm_scores=agg_lm,
+            net_sentiment=net,
+            total_words=total_words,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def _tokenize(text: str) -> list[str]:
+    """Lowercase tokenizer — strip punctuation, return word list."""
+    return re.findall(r"\b[a-z]{3,}\b", text.lower())
