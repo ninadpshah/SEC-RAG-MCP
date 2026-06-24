@@ -204,3 +204,172 @@ def get_risk_sentiment(
     if return_breakdown:
         result["chunk_breakdown"] = [s.model_dump() for s in chunk_scores]
     return result
+
+
+@mcp.tool
+def extract_financial_metrics(ticker: str, fiscal_year: Optional[int] = None) -> dict:
+    """Extract structured XBRL financial metrics for a company.
+
+    Returns revenue, net income, EPS, total assets, operating cash flow
+    and other key metrics from XBRL-tagged financial statements.
+
+    Args:
+        ticker: Stock ticker symbol.
+        fiscal_year: Year to fetch metrics for. Defaults to most recent.
+
+    Returns:
+        XBRLMetrics dict with financial figures.
+    """
+    from . import edgar_client
+
+    try:
+        filing = edgar_client.get_10k_filing(ticker, year=fiscal_year)
+        if filing is None:
+            return {"error": f"No 10-K found for {ticker} {fiscal_year}"}
+        metrics: XBRLMetrics = edgar_client.extract_xbrl_metrics(filing, ticker=ticker)
+        return metrics.model_dump()
+    except Exception as exc:
+        logger.error("extract_financial_metrics failed for %s: %s", ticker, exc)
+        return {"error": str(exc)}
+
+
+@mcp.tool
+def ingest_filing(
+    ticker: str,
+    year: Optional[int] = None,
+    filing_type: str = "10-K",
+) -> dict:
+    """Download, parse, chunk, and embed a 10-K filing into the vector store.
+
+    This is the main ingestion pipeline:
+      1. Download filing HTML from SEC EDGAR
+      2. Extract key sections (Items 1, 1A, 3, 7, 8 and their tables)
+      3. Chunk with structure-aware rules and metadata
+      4. Embed and store in ChromaDB
+
+    Args:
+        ticker: Stock ticker symbol, e.g. "AAPL".
+        year: Fiscal year. If None, ingests the most recent 10-K.
+        filing_type: Currently only "10-K" is supported.
+
+    Returns:
+        Summary of ingested filing: ticker, year, sections, chunk count.
+    """
+    from . import edgar_client
+    from .chunker import chunk_section
+    from .parser import parse_filing_sections
+
+    ticker = ticker.upper()
+    logger.info("Starting ingestion for %s year=%s", ticker, year)
+
+    # 1. Get filing
+    filing = edgar_client.get_10k_filing(ticker, year=year)
+    if filing is None:
+        return {"error": f"Could not find 10-K for {ticker} (year={year})"}
+
+    fiscal_year = filing.filing_date.year if filing.filing_date else (year or 0)
+    filing_date = str(filing.filing_date) if filing.filing_date else ""
+    accession = str(filing.accession_number or "")
+
+    # Get company metadata
+    company = edgar_client.get_company(ticker)
+    company_name = company.name or ticker
+    cik = str(filing.cik or "")
+
+    # 2. Fetch HTML
+    html = edgar_client.get_filing_html(filing)
+    if not html:
+        return {"error": f"Could not retrieve HTML for {ticker} {fiscal_year}"}
+
+    # 3. Parse sections
+    sections = parse_filing_sections(html)
+    if not sections:
+        return {"error": f"No sections extracted from {ticker} {fiscal_year} filing"}
+
+    # 4. Chunk + embed + store
+    db = _db()
+    total_chunks = 0
+    sections_ingested: list[str] = []
+
+    for section in sections:
+        chunks = chunk_section(
+            section=section,
+            ticker=ticker,
+            company_name=company_name,
+            cik=cik,
+            filing_type=filing_type,
+            filing_date=filing_date,
+            fiscal_year=fiscal_year,
+            accession_number=accession,
+        )
+        if chunks:
+            db.upsert_chunks(chunks)
+            total_chunks += len(chunks)
+            if section.section_key not in sections_ingested:
+                sections_ingested.append(section.section_key)
+
+    logger.info("Ingested %s %s: %d chunks across %s", ticker, fiscal_year, total_chunks, sections_ingested)
+    return {
+        "ticker": ticker,
+        "company_name": company_name,
+        "fiscal_year": fiscal_year,
+        "filing_date": filing_date,
+        "sections_ingested": sections_ingested,
+        "total_chunks": total_chunks,
+        "status": "success",
+    }
+
+
+@mcp.tool
+def list_filings(ticker_filter: Optional[str] = None) -> list[dict]:
+    """List all filings currently indexed in the vector store.
+
+    Args:
+        ticker_filter: If provided, only show filings for that ticker.
+
+    Returns:
+        List of filing summaries with ticker, company, year, section counts.
+    """
+    return _db().list_filings(ticker=ticker_filter)
+
+
+# ---------------------------------------------------------------------------
+# Resources
+# ---------------------------------------------------------------------------
+
+@mcp.resource("sec://status")
+def system_status() -> dict:
+    """RAG system status: document count, model info, companies indexed."""
+    db = _db()
+    return {
+        "total_chunks": db.count(),
+        "embedding_model": config.EMBEDDING_MODEL,
+        "collection_name": config.COLLECTION_NAME,
+        "indexed_tickers": db.list_tickers(),
+        "db_path": str(config.DB_DIR),
+        "status": "healthy",
+    }
+
+
+@mcp.resource("sec://companies")
+def indexed_companies() -> dict:
+    """All companies in the index with filing counts and year ranges."""
+    db = _db()
+    filings = db.list_filings()
+    by_ticker: dict[str, dict] = {}
+    for f in filings:
+        t = f["ticker"]
+        if t not in by_ticker:
+            by_ticker[t] = {
+                "ticker": t,
+                "company_name": f["company_name"],
+                "years": [],
+                "total_chunks": 0,
+            }
+        by_ticker[t]["years"].append(f["fiscal_year"])
+        by_ticker[t]["total_chunks"] += f["chunk_count"]
+
+    for v in by_ticker.values():
+        v["year_range"] = f"{min(v['years'])}–{max(v['years'])}" if v["years"] else "N/A"
+
+    return {"companies": list(by_ticker.values()), "total_tickers": len(by_ticker)}
