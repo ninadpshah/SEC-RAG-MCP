@@ -373,3 +373,104 @@ def indexed_companies() -> dict:
         v["year_range"] = f"{min(v['years'])}–{max(v['years'])}" if v["years"] else "N/A"
 
     return {"companies": list(by_ticker.values()), "total_tickers": len(by_ticker)}
+
+
+@mcp.resource("sec://filings/{ticker}")
+def company_filings(ticker: str) -> dict:
+    """All filings for a specific company with chunk counts per section."""
+    filings = _db().list_filings(ticker=ticker.upper())
+    return {"ticker": ticker.upper(), "filings": filings}
+
+
+# ---------------------------------------------------------------------------
+# Prompts
+# ---------------------------------------------------------------------------
+
+@mcp.prompt
+def filing_analysis(context: str, ticker: str, year: int) -> str:
+    """Structured prompt to analyze a company's 10-K for key insights, risks, and strategy."""
+    return f"""You are a senior financial analyst. Analyze the following excerpts from {ticker}'s {year} 10-K filing.
+
+## Retrieved Filing Context
+{context}
+
+## Analysis Framework
+Please provide a structured analysis covering:
+
+1. **Business Overview** — Core products, services, and competitive moat
+2. **Key Financial Drivers** — Revenue drivers, margin trends, growth vectors
+3. **Material Risks** — Top 3-5 risks by severity and likelihood
+4. **Strategic Direction** — Management's stated priorities and investments
+5. **Year-over-Year Changes** — Notable shifts from prior filings if apparent
+6. **Investment Implications** — Bull case, bear case, key metrics to monitor
+
+Be specific, cite the filing text where relevant, and flag any forward-looking statements.
+"""
+
+
+@mcp.prompt
+def risk_comparison(context_a: str, context_b: str, ticker: str) -> str:
+    """Compare risk factors between two years, highlighting language changes."""
+    return f"""You are a financial risk analyst specializing in SEC filing analysis.
+
+Compare the following risk factor excerpts for {ticker} across two different years.
+
+## Year 1 Risk Factors
+{context_a}
+
+## Year 2 Risk Factors
+{context_b}
+
+## Comparison Framework
+1. **New Risks** — Risks present in Year 2 but absent (or minor) in Year 1
+2. **Removed Risks** — Risks present in Year 1 but absent in Year 2
+3. **Escalated Risks** — Risks present in both years with materially stronger language
+4. **De-escalated Risks** — Risks present in both years with softer language
+5. **Language Changes** — Shifts in specificity, quantification, or tone
+6. **Signal Interpretation** — What do these changes suggest about management's outlook?
+
+Note: Under the "Lazy Prices" hypothesis, significant filing changes predict negative returns.
+Flag if the magnitude of change appears material.
+"""
+
+
+@mcp.prompt
+def earnings_deep_dive(mda_context: str, xbrl_metrics: str) -> str:
+    """Combine narrative MD&A with structured XBRL data for comprehensive earnings analysis."""
+    return f"""You are a buy-side equity research analyst. Synthesize the following MD&A narrative
+with structured financial metrics to produce a comprehensive earnings analysis.
+
+## MD&A Narrative (from 10-K)
+{mda_context}
+
+## Structured Financial Metrics (XBRL)
+{xbrl_metrics}
+
+## Analysis Requirements
+1. **Revenue Analysis** — Segment breakdown, growth rates, mix shifts
+2. **Profitability Trends** — Gross margin, operating margin, net margin trajectory
+3. **Cash Flow Quality** — Operating cash flow vs net income (accrual quality)
+4. **Balance Sheet Health** — Leverage, liquidity, capital allocation
+5. **Management Commentary vs. Numbers** — Does the narrative align with the data?
+6. **Key Metrics to Watch** — Top 3-5 KPIs that will drive the stock next quarter
+
+Quantify everything possible. Flag discrepancies between management tone and actual metrics.
+"""
+
+
+# ---------------------------------------------------------------------------
+# Entry point
+# ---------------------------------------------------------------------------
+
+def main() -> None:
+    import sys
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+        stream=sys.stderr,
+    )
+    mcp.run()
+
+
+if __name__ == "__main__":
+    main()
