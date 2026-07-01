@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "sec-filing-intelligence": {
+      "command": "${SEC_RAG_PYTHON:-C:\\Users\\ninad\\OneDrive\\Desktop\\Projects\\SEC-RAG-MCP\\.venv\\Scripts\\python.exe}",
+      "args": ["-m", "sec_rag.server"]
+    }
+  }
+}
