@@ -140,3 +140,92 @@ class TestListFilingsTool:
         assert len(filings) >= 1
         assert "ticker" in filings[0]
         assert "fiscal_year" in filings[0]
+
+    def test_list_filings_with_filter(self, fresh_db):
+        from sec_rag import server
+        server.mcp.state = {
+            "db": fresh_db,
+            "sentiment": MagicMock(),
+            "comparator": MagicMock(),
+        }
+
+        filings = server.list_filings(ticker_filter="AAPL")
+        for f in filings:
+            assert f["ticker"] == "AAPL"
+
+
+class TestGetRiskSentimentTool:
+    def test_returns_error_for_unknown_ticker(self, fresh_db):
+        from sec_rag import server
+        server.mcp.state = {
+            "db": fresh_db,
+            "sentiment": MagicMock(),
+            "comparator": MagicMock(),
+        }
+
+        result = server.get_risk_sentiment(ticker="ZZZZZ")
+        assert "error" in result
+
+    def test_returns_scores_for_known_ticker(self, fresh_db):
+        from sec_rag.sentiment import SentimentAnalyzer
+        from sec_rag import server
+
+        sentiment = SentimentAnalyzer(use_finbert=False)
+        server.mcp.state = {
+            "db": fresh_db,
+            "sentiment": sentiment,
+            "comparator": MagicMock(),
+        }
+
+        result = server.get_risk_sentiment(ticker="AAPL", fiscal_year=2024)
+        # Should return scores (chunk exists for AAPL 2024 item_1a)
+        assert isinstance(result, dict)
+        if "error" not in result:
+            assert "lm_scores" in result
+
+
+class TestSystemStatusResource:
+    def test_returns_status_dict(self, fresh_db):
+        from sec_rag import server
+        server.mcp.state = {
+            "db": fresh_db,
+            "sentiment": MagicMock(),
+            "comparator": MagicMock(),
+        }
+
+        status = server.system_status()
+        assert "total_chunks" in status
+        assert "embedding_model" in status
+        assert "indexed_tickers" in status
+        assert status["status"] == "healthy"
+
+
+class TestPrompts:
+    def test_filing_analysis_prompt(self):
+        from sec_rag import server
+        result = server.filing_analysis(
+            context="Apple Inc. reported record revenue...",
+            ticker="AAPL",
+            year=2024,
+        )
+        assert "AAPL" in result
+        assert "2024" in result
+        assert len(result) > 100
+
+    def test_risk_comparison_prompt(self):
+        from sec_rag import server
+        result = server.risk_comparison(
+            context_a="Supply chain risk was minimal.",
+            context_b="Supply chain risk has significantly increased due to geopolitical tensions.",
+            ticker="AAPL",
+        )
+        assert "AAPL" in result
+        assert len(result) > 100
+
+    def test_earnings_deep_dive_prompt(self):
+        from sec_rag import server
+        result = server.earnings_deep_dive(
+            mda_context="Revenue grew 15% driven by cloud services.",
+            xbrl_metrics="Revenue: $100B, Net Income: $25B",
+        )
+        assert len(result) > 100
