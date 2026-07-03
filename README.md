@@ -62,3 +62,28 @@ An MCP server with a RAG pipeline over SEC EDGAR 10-K filings.
 | **Evaluate** | Recall@K, MRR, Precision@K against 35 golden queries; parameter sweep experiments |
 
 ---
+
+## Tools Reference
+
+| Tool | Parameters | What It Returns |
+|------|-----------|-----------------|
+| `search_filings` | `query`, `n_results`, `ticker_filter`, `year_filter`, `section_filter` | Ranked chunks with score + source metadata |
+| `search_by_section` | `query`, `section`, `ticker`, `n_results` | Chunks filtered to one 10-K item |
+| `compare_filings_yoy` | `ticker`, `section`, `year1`, `year2` | Cosine similarity, sentiment delta, added/removed topics |
+| `get_risk_sentiment` | `ticker`, `fiscal_year`, `return_breakdown` | LM scores per filing; optional per-chunk breakdown |
+| `extract_financial_metrics` | `ticker`, `fiscal_year` | XBRL-sourced financials dict |
+| `ingest_filing` | `ticker`, `year`, `filing_type` | Ingestion summary (sections, chunk count) |
+| `list_filings` | `ticker_filter` | All indexed filings with metadata |
+
+### Section aliases accepted by all tools
+
+```
+risk_factors, risks  →  item_1a       business    →  item_1
+mda, management      →  item_7        legal       →  item_3
+financials           →  item_8
+```
+
+Tables extracted from Items 7 and 8 are stored under `item_7_tables` / `item_8_tables`
+(`element_type: "table"`) and are addressable by those raw keys.
+
+---
