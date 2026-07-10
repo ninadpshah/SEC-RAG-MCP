@@ -87,3 +87,17 @@ Tables extracted from Items 7 and 8 are stored under `item_7_tables` / `item_8_t
 (`element_type: "table"`) and are addressable by those raw keys.
 
 ---
+
+## Quick Install
+
+```bash
+git clone https://github.com/ninadpshah/SEC-RAG-MCP
+cd SEC-RAG-MCP
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+cp .env.example .env          # then set SEC_USER_AGENT
+```
+
+See **[QUICKSTART.md](QUICKSTART.md)** for the full pipeline walkthrough.
+
+---
