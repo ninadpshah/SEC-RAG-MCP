@@ -1,0 +1,306 @@
+[
+  {
+    "id": "q001",
+    "query": "What are Apple's main supply chain risks?",
+    "type": "factual_lookup",
+    "difficulty": "easy",
+    "expected_tickers": ["AAPL"],
+    "expected_sections": ["item_1a"],
+    "expected_keywords": ["supply chain", "manufacturing", "China"],
+    "expected_fiscal_years": [2024]
+  },
+  {
+    "id": "q002",
+    "query": "How did Tesla's regulatory risk exposure change between 2022 and 2024?",
+    "type": "temporal_comparison",
+    "difficulty": "hard",
+    "expected_tickers": ["TSLA"],
+    "expected_sections": ["item_1a"],
+    "expected_keywords": ["regulation", "autonomous", "safety"]
+  },
+  {
+    "id": "q003",
+    "query": "Which companies mention AI-related risks in their most recent filings?",
+    "type": "cross_company",
+    "difficulty": "medium",
+    "expected_sections": ["item_1a"],
+    "expected_keywords": ["artificial intelligence", "AI", "machine learning"]
+  },
+  {
+    "id": "q004",
+    "query": "What drove Microsoft's revenue growth in fiscal 2024?",
+    "type": "financial_analysis",
+    "difficulty": "medium",
+    "expected_tickers": ["MSFT"],
+    "expected_sections": ["item_7"],
+    "expected_keywords": ["cloud", "Azure", "revenue", "growth"]
+  },
+  {
+    "id": "q005",
+    "query": "What are Amazon's primary competitive risks?",
+    "type": "factual_lookup",
+    "difficulty": "easy",
+    "expected_tickers": ["AMZN"],
+    "expected_sections": ["item_1a", "item_1"],
+    "expected_keywords": ["competition", "market", "retail", "cloud"]
+  },
+  {
+    "id": "q006",
+    "query": "How does Apple describe its competitive position in the smartphone market?",
+    "type": "factual_lookup",
+    "difficulty": "easy",
+    "expected_tickers": ["AAPL"],
+    "expected_sections": ["item_1"],
+    "expected_keywords": ["iPhone", "competition", "market share", "premium"]
+  },
+  {
+    "id": "q007",
+    "query": "What cybersecurity risks do large technology companies face?",
+    "type": "cross_company",
+    "difficulty": "medium",
+    "expected_sections": ["item_1a"],
+    "expected_keywords": ["cybersecurity", "data breach", "security", "hack"]
+  },
+  {
+    "id": "q008",
+    "query": "How did Google's advertising revenue perform in recent years?",
+    "type": "financial_analysis",
+    "difficulty": "medium",
+    "expected_tickers": ["GOOG"],
+    "expected_sections": ["item_7"],
+    "expected_keywords": ["advertising", "Google Ads", "revenue", "YouTube"]
+  },
+  {
+    "id": "q009",
+    "query": "What litigation risks does Apple face?",
+    "type": "factual_lookup",
+    "difficulty": "easy",
+    "expected_tickers": ["AAPL"],
+    "expected_sections": ["item_3", "item_1a"],
+    "expected_keywords": ["lawsuit", "litigation", "legal", "patent"]
+  },
+  {
+    "id": "q010",
+    "query": "Which companies have the highest uncertainty language in their risk factors?",
+    "type": "analytics",
+    "difficulty": "hard",
+    "expected_sections": ["item_1a"],
+    "expected_keywords": ["may", "could", "uncertain", "depend"]
+  },
+  {
+    "id": "q011",
+    "query": "How does Tesla describe risks from increasing competition in the EV market?",
+    "type": "factual_lookup",
+    "difficulty": "medium",
+    "expected_tickers": ["TSLA"],
+    "expected_sections": ["item_1a"],
+    "expected_keywords": ["competition", "electric vehicle", "EV", "market"]
+  },
+  {
+    "id": "q012",
+    "query": "What are Microsoft's main cloud computing risks and opportunities?",
+    "type": "factual_lookup",
+    "difficulty": "medium",
+    "expected_tickers": ["MSFT"],
+    "expected_sections": ["item_1a", "item_1", "item_7"],
+    "expected_keywords": ["cloud", "Azure", "competition", "data center"]
+  },
+  {
+    "id": "q013",
+    "query": "How did Apple's gross margin change between 2022 and 2024?",
+    "type": "temporal_comparison",
+    "difficulty": "medium",
+    "expected_tickers": ["AAPL"],
+    "expected_sections": ["item_7"],
+    "expected_keywords": ["gross margin", "profitability", "cost"]
+  },
+  {
+    "id": "q014",
+    "query": "What currency and foreign exchange risks do US tech companies report?",
+    "type": "cross_company",
+    "difficulty": "medium",
+    "expected_sections": ["item_1a", "item_7"],
+    "expected_keywords": ["foreign exchange", "currency", "exchange rate", "hedging"]
+  },
+  {
+    "id": "q015",
+    "query": "How do tech companies describe climate change related risks?",
+    "type": "cross_company",
+    "difficulty": "medium",
+    "expected_sections": ["item_1a"],
+    "expected_keywords": ["climate", "environmental", "ESG", "sustainability"]
+  },
+  {
+    "id": "q016",
+    "query": "What are Amazon's main business segments and revenue sources?",
+    "type": "factual_lookup",
+    "difficulty": "easy",
+    "expected_tickers": ["AMZN"],
+    "expected_sections": ["item_1", "item_7"],
+    "expected_keywords": ["AWS", "retail", "advertising", "Prime"]
+  },
+  {
+    "id": "q017",
+    "query": "How has Tesla's description of production capacity risks evolved over time?",
+    "type": "temporal_comparison",
+    "difficulty": "hard",
+    "expected_tickers": ["TSLA"],
+    "expected_sections": ["item_1a"],
+    "expected_keywords": ["production", "manufacturing", "capacity", "Gigafactory"]
+  },
+  {
+    "id": "q018",
+    "query": "What are the main risks related to government regulations in tech filings?",
+    "type": "cross_company",
+    "difficulty": "medium",
+    "expected_sections": ["item_1a"],
+    "expected_keywords": ["regulation", "government", "compliance", "antitrust"]
+  },
+  {
+    "id": "q019",
+    "query": "How does Apple describe its iPhone product strategy?",
+    "type": "factual_lookup",
+    "difficulty": "easy",
+    "expected_tickers": ["AAPL"],
+    "expected_sections": ["item_1"],
+    "expected_keywords": ["iPhone", "product", "ecosystem", "services"]
+  },
+  {
+    "id": "q020",
+    "query": "What macroeconomic factors do technology companies cite as risks?",
+    "type": "cross_company",
+    "difficulty": "medium",
+    "expected_sections": ["item_1a"],
+    "expected_keywords": ["inflation", "interest rate", "recession", "economic"]
+  },
+  {
+    "id": "q021",
+    "query": "What did Google say about competition from Microsoft and OpenAI?",
+    "type": "factual_lookup",
+    "difficulty": "medium",
+    "expected_tickers": ["GOOG"],
+    "expected_sections": ["item_1a", "item_1"],
+    "expected_keywords": ["AI", "search", "competition", "Microsoft"]
+  },
+  {
+    "id": "q022",
+    "query": "How does Microsoft characterize risks from open source software?",
+    "type": "factual_lookup",
+    "difficulty": "medium",
+    "expected_tickers": ["MSFT"],
+    "expected_sections": ["item_1a"],
+    "expected_keywords": ["open source", "Linux", "competition"]
+  },
+  {
+    "id": "q023",
+    "query": "What are the main employee retention and talent acquisition risks?",
+    "type": "cross_company",
+    "difficulty": "easy",
+    "expected_sections": ["item_1a"],
+    "expected_keywords": ["talent", "employee", "retention", "compensation", "workforce"]
+  },
+  {
+    "id": "q024",
+    "query": "How does Apple describe its geographic revenue distribution?",
+    "type": "financial_analysis",
+    "difficulty": "medium",
+    "expected_tickers": ["AAPL"],
+    "expected_sections": ["item_7", "item_1"],
+    "expected_keywords": ["Americas", "Europe", "China", "revenue"]
+  },
+  {
+    "id": "q025",
+    "query": "What intellectual property risks do technology companies disclose?",
+    "type": "cross_company",
+    "difficulty": "medium",
+    "expected_sections": ["item_1a"],
+    "expected_keywords": ["patent", "intellectual property", "trademark", "copyright"]
+  },
+  {
+    "id": "q026",
+    "query": "How did Amazon's operating income trend in fiscal 2023 and 2024?",
+    "type": "financial_analysis",
+    "difficulty": "medium",
+    "expected_tickers": ["AMZN"],
+    "expected_sections": ["item_7"],
+    "expected_keywords": ["operating income", "profitability", "AWS", "margin"]
+  },
+  {
+    "id": "q027",
+    "query": "What does Tesla say about Elon Musk as a key person risk?",
+    "type": "factual_lookup",
+    "difficulty": "easy",
+    "expected_tickers": ["TSLA"],
+    "expected_sections": ["item_1a"],
+    "expected_keywords": ["Elon Musk", "key person", "CEO", "leadership"]
+  },
+  {
+    "id": "q028",
+    "query": "How do tech companies describe risks from data privacy and GDPR?",
+    "type": "cross_company",
+    "difficulty": "medium",
+    "expected_sections": ["item_1a"],
+    "expected_keywords": ["GDPR", "privacy", "data protection", "regulation"]
+  },
+  {
+    "id": "q029",
+    "query": "What are the main risks related to Apple's App Store business?",
+    "type": "factual_lookup",
+    "difficulty": "medium",
+    "expected_tickers": ["AAPL"],
+    "expected_sections": ["item_1a", "item_3"],
+    "expected_keywords": ["App Store", "antitrust", "developer", "commission"]
+  },
+  {
+    "id": "q030",
+    "query": "How has Microsoft's description of cloud security risks changed over time?",
+    "type": "temporal_comparison",
+    "difficulty": "hard",
+    "expected_tickers": ["MSFT"],
+    "expected_sections": ["item_1a"],
+    "expected_keywords": ["security", "cloud", "breach", "cyber"]
+  },
+  {
+    "id": "q031",
+    "query": "What are the main risks associated with Google's search advertising business?",
+    "type": "factual_lookup",
+    "difficulty": "easy",
+    "expected_tickers": ["GOOG"],
+    "expected_sections": ["item_1a"],
+    "expected_keywords": ["search", "advertising", "competition", "revenue"]
+  },
+  {
+    "id": "q032",
+    "query": "How does Amazon describe risks related to AWS competition?",
+    "type": "factual_lookup",
+    "difficulty": "medium",
+    "expected_tickers": ["AMZN"],
+    "expected_sections": ["item_1a"],
+    "expected_keywords": ["AWS", "cloud", "competition", "Microsoft", "Google"]
+  },
+  {
+    "id": "q033",
+    "query": "What supply chain diversification strategies do companies mention?",
+    "type": "cross_company",
+    "difficulty": "hard",
+    "expected_sections": ["item_1a", "item_1"],
+    "expected_keywords": ["supply chain", "diversification", "vendor", "manufacturing"]
+  },
+  {
+    "id": "q034",
+    "query": "Compare Apple and Microsoft's approach to describing operational risks.",
+    "type": "cross_company",
+    "difficulty": "hard",
+    "expected_tickers": ["AAPL", "MSFT"],
+    "expected_sections": ["item_1a"],
+    "expected_keywords": ["operations", "risk", "business"]
+  },
+  {
+    "id": "q035",
+    "query": "What did companies say about interest rate risks on their balance sheets?",
+    "type": "cross_company",
+    "difficulty": "medium",
+    "expected_sections": ["item_7a", "item_1a"],
+    "expected_keywords": ["interest rate", "debt", "fixed income", "bonds"]
+  }
+]
